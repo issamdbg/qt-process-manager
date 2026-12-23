@@ -1,0 +1,81 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  linux:
+    name: Linux (Qt 6, GCC, CTest)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Qt 6 and build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential cmake ninja-build qt6-base-dev libgl1-mesa-dev
+
+      - name: Configure
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build
+        run: cmake --build build --parallel
+
+      - name: Run unit tests
+        run: ctest --test-dir build --output-on-failure
+
+      - name: Smoke-test headless screenshot
+        run: |
+          QT_QPA_PLATFORM=offscreen ./build/procpilot --demo --screenshot build/smoke.png --select-pid 6210 --offscreen --query "pid:6210"
+          test -s build/smoke.png
+          ls -l build/smoke.png
+
+      - name: Upload screenshot artefact
+        uses: actions/upload-artifact@v4
+        with:
+          name: procpilot-linux-smoke
+          path: build/smoke.png
+          if-no-files-found: error
+
+  windows:
+    name: Windows (Qt 6, MSVC, CTest)
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Qt 6 (MSVC 2022 64-bit)
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.8.*'
+          arch: win64_msvc2022_64
+          cache: true
+
+      - name: Set up MSVC developer environment
+        uses: ilammy/msvc-dev-cmd@v1
+
+      - name: Configure
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build
+        run: cmake --build build --parallel
+
+      - name: Run unit tests
+        run: ctest --test-dir build --output-on-failure
+
+      - name: Smoke-test build (headless demo screenshot)
+        run: |
+          $proc = Start-Process -FilePath '.\build\procpilot.exe' -ArgumentList '--screenshot','build\smoke.png','--demo','--select-pid','6210','--offscreen' -Wait -PassThru -NoNewWindow
+          if ($proc.ExitCode -ne 0) { throw "procpilot exited with $($proc.ExitCode)" }
+          if (!(Test-Path build\smoke.png)) { throw "screenshot missing" }
+          Get-Item build\smoke.png | Select-Object Name, Length
+
+      - name: Upload screenshot artefact
+        uses: actions/upload-artifact@v4
+        with:
+          name: procpilot-windows-smoke
+          path: build/smoke.png
+          if-no-files-found: error

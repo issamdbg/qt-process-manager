@@ -1,0 +1,23 @@
+# Build directories
+/build/
+/build-*/
+/out/
+/cmake-build-*/
+
+# Qt Creator / IDE files
+CMakeLists.txt.user*
+*.autosave
+.vscode/
+.idea/
+.vs/
+
+# Runtime / local artefacts
+*.log
+*.tmp
+procpilot-*.csv
+procpilot-*.json
+
+# OS noise
+.DS_Store
+Thumbs.db
+desktop.ini
